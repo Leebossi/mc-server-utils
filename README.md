@@ -41,7 +41,7 @@ Scripts support two layouts:
 /server/
   minecraft_server.jar
   world/
-  mc-auto-updater/
+  mc-server-utils/
     update.sh
     backup_world.sh
     start_server.sh
