@@ -28,10 +28,10 @@ else
   SERVER_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 fi
 LOG_FILE="$SCRIPT_DIR/$LOG_FILENAME"
-BACKUP_PATH="$SCRIPT_DIR/$BACKUP_DIR"
 JAR_PATH="$SERVER_DIR/minecraft_server.jar"
-WORLD_PATH="$SERVER_DIR/world"
 TMP_JAR="$SCRIPT_DIR/.minecraft_server.jar.download"
+BACKUP_SCRIPT="$SCRIPT_DIR/backup_world.sh"
+START_SCRIPT="$SCRIPT_DIR/start_server.sh"
 
 log() {
   local line
@@ -91,6 +91,9 @@ main() {
   require_cmd screen
   require_cmd tar
   require_cmd "$JAVA_CMD"
+
+  [[ -f "$BACKUP_SCRIPT" ]] || die "Backup script not found at $BACKUP_SCRIPT"
+  [[ -f "$START_SCRIPT" ]] || die "Start script not found at $START_SCRIPT"
 
   cd "$SCRIPT_DIR"
 
@@ -164,19 +167,7 @@ main() {
   sleep 5
 
   log "Backing up world..."
-  mkdir -p "$BACKUP_PATH"
-
-  if [[ -d "$WORLD_PATH" ]]; then
-    timestamp="$(date '+%Y-%m-%dT%H-%M-%S')"
-    backup_file="$BACKUP_PATH/world_backup_${timestamp}_sha=${cur_ver:-none}.tar.gz"
-    (
-      cd "$SERVER_DIR"
-      tar -czf "$backup_file" "world"
-    )
-    log "Backed up world to $backup_file"
-  else
-    log "World directory not found at $WORLD_PATH; skipping backup."
-  fi
+  BACKUP_DIR="$BACKUP_DIR" LOG_FILENAME="$LOG_FILENAME" "$BACKUP_SCRIPT" "${cur_ver:-none}"
 
   log "Updating server .jar"
   if [[ "$TMP_JAR" == "$JAR_PATH" ]]; then
@@ -185,10 +176,7 @@ main() {
   mv -f "$TMP_JAR" "$JAR_PATH"
 
   log "Starting server..."
-  (
-    cd "$SERVER_DIR"
-    screen -S "$SCREEN_NAME" -d -m "$JAVA_CMD" -Xms"$RAM_INITIAL" -Xmx"$RAM_MAX" -jar minecraft_server.jar nogui
-  )
+  RAM_INITIAL="$RAM_INITIAL" RAM_MAX="$RAM_MAX" JAVA_CMD="$JAVA_CMD" JAVA_REQUIRED_MAJOR="$JAVA_REQUIRED_MAJOR" SCREEN_NAME="$SCREEN_NAME" LOG_FILENAME="$LOG_FILENAME" "$START_SCRIPT"
 
   log "Update completed successfully."
 }
